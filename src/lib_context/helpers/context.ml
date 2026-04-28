@@ -27,7 +27,7 @@
 open Tezos_context_encoding.Context
 module Env = Env
 
-module type DB = Irmin.Generic_key.S with module Schema = Schema
+module type DB = Irmin_lwt.S with module Schema = Schema
 
 module Kinded_hash = struct
   let of_context_hash = function
@@ -196,16 +196,11 @@ module Make_tree (Conf : Conf) (Store : DB) = struct
 
   type repo = Store.repo
 
-  let make_repo =
-    let prng_state = lazy (Random.State.make_self_init ()) in
-    (* [irmin-pack] stores implicitly share instances according to a string
-       argument (for persistent stores, this is the store's file path). To avoid
-       having hidden global state, we generate a unique string each time. *)
-    let random_store_name () =
-      let prng_state = Lazy.force prng_state in
-      String.init 64 (fun _ -> Char.chr (Random.State.int prng_state 256))
-    in
-    fun () -> Store.Repo.v @@ Irmin_pack.config @@ random_store_name ()
+  let make_repo () =
+    (* STUB for irmin-lwt test: Irmin_pack.config now takes
+       Eio.Fs.dir_ty Eio.Path.t instead of a plain string. Threading the
+       Eio env through here is out of scope for the experiment. *)
+    Lwt.fail_with "make_repo stubbed for irmin-lwt test"
 
   let kinded_key t =
     match Store.Tree.key t with
@@ -317,25 +312,16 @@ struct
         | Inode_tree i -> Inode_tree (of_inode of_inode_tree i)
         | Inode_extender e -> Inode_extender (of_inode_extender of_inode_tree e)
 
-      let of_stream_elt : Stream.elt -> DB_proof.elt = function
-        | Value c -> Contents c
-        | Node l ->
-            Node (List.map (fun (k, v) -> (k, Kinded_hash.of_context_hash v)) l)
-        | Inode i -> Inode (of_inode Hash.of_context_hash i)
-        | Inode_extender e ->
-            Inode_extender (of_inode_extender Hash.of_context_hash e)
+      (* STUB for irmin-lwt test: streamed proofs were removed upstream in
+         mirage/irmin#2275 (irmin 3.10.0). DB_proof.elt and DB_proof.stream
+         no longer exist, so the conversion functions cannot type-check. *)
+      let _of_stream (_ : stream) : 'a =
+        Stdlib.failwith
+          "Proof.State.of_stream stubbed (irmin 4 dropped streamed proofs)"
 
-      let of_stream : stream -> DB_proof.stream = Seq.map of_stream_elt
-
-      let to_stream_elt : DB_proof.elt -> Stream.elt = function
-        | Contents c -> Value c
-        | Node l ->
-            Node (List.map (fun (k, v) -> (k, Kinded_hash.to_context_hash v)) l)
-        | Inode i -> Inode (to_inode Hash.to_context_hash i)
-        | Inode_extender e ->
-            Inode_extender (to_inode_extender Hash.to_context_hash e)
-
-      let to_stream : DB_proof.stream -> stream = Seq.map to_stream_elt
+      let _to_stream (_ : 'a) : stream =
+        Stdlib.failwith
+          "Proof.State.to_stream stubbed (irmin 4 dropped streamed proofs)"
     end
 
     let is_binary =
@@ -360,9 +346,14 @@ struct
 
     let of_tree = to_proof State.of_tree
 
-    let to_stream = of_proof ~is_stream:true State.to_stream
+    (* STUBs for irmin-lwt test: streamed proofs gone upstream. *)
+    let _to_stream _ =
+      Stdlib.failwith
+        "Proof.to_stream stubbed (irmin 4 dropped streamed proofs)"
 
-    let of_stream = to_proof State.of_stream
+    let _of_stream _ =
+      Stdlib.failwith
+        "Proof.of_stream stubbed (irmin 4 dropped streamed proofs)"
   end
 
   let produce_tree_proof repo key f =
@@ -374,20 +365,23 @@ struct
     (Proof.to_tree p, r)
 
   let verify_tree_proof proof f =
-    let proof = Proof.of_tree proof in
-    Store.Tree.verify_proof proof f
-
-  let produce_stream_proof repo key f =
     let open Lwt_syntax in
-    let key =
-      match key with `Node n -> `Node n | `Value v -> `Contents (v, ())
-    in
-    let+ p, r = Store.Tree.produce_stream repo key f in
-    (Proof.to_stream p, r)
+    let proof = Proof.of_tree proof in
+    let+ r = Store.Tree.verify_proof proof f in
+    (* Widen [`Proof_mismatch] to the [`Proof_mismatch | `Stream_too_long
+       | `Stream_too_short] variant Tezos exposes. *)
+    match r with
+    | Ok _ as o -> o
+    | Error (`Proof_mismatch _ as e) -> Error e
 
-  let verify_stream_proof proof f =
-    let proof = Proof.of_stream proof in
-    Store.Tree.verify_stream proof f
+  (* STUBs for irmin-lwt test: streamed proofs gone upstream. *)
+  let produce_stream_proof _repo _key _f =
+    Lwt.fail_with
+      "produce_stream_proof stubbed (irmin 4 dropped streamed proofs)"
+
+  let verify_stream_proof _proof _f =
+    Lwt.fail_with
+      "verify_stream_proof stubbed (irmin 4 dropped streamed proofs)"
 end
 
 type error += Unsupported_context_hash_version of Context_hash.Version.t
