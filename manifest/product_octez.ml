@@ -187,7 +187,7 @@ let octez_l2_lib =
    This package should contain Octez dependencies that are under the
    ISC license (as of December 2023, these are exactly the Irmin
    packages). *)
-let octez_internal_lib =
+let _octez_internal_lib =
   Sub_lib.sub_lib
     ~package_synopsis:
       "A package that contains some libraries used by the Octez suite"
@@ -1553,121 +1553,30 @@ let octez_dal_config =
     ~path:"src/lib_crypto_dal/dal_config"
     ~deps:[data_encoding |> open_]
 
-let ppx_irmin =
-  octez_internal_lib
-    "ppx_irmin"
-    ~path:"irmin/lib_ppx_irmin"
-    ~deps:[ppx_repr_lib]
-    ~ppx_kind:Ppx_deriver
+(* Redirect irmin libs from the vendored `irmin/` tree to upstream opam
+   packages (irmin >= 4 + irmin-lwt). Experimental swap for the
+   `irmin-lwt` test — see 2026-04-octez-irmin-lwt-test.md. *)
 
-let ppx_irmin_internal_lib =
-  octez_internal_lib
-    "ppx_irmin.internal_lib"
-    ~path:"irmin/lib_ppx_irmin/internal"
-    ~modules:["ppx_irmin_internal_lib"]
-    ~deps:[logs]
+let ppx_irmin = external_lib "ppx_irmin" V.True
 
-let ppx_irmin_internal =
-  octez_internal_lib
-    "ppx_irmin.internal"
-    ~path:"irmin/lib_ppx_irmin/internal"
-    ~modules:["ppx_irmin_internal"]
-    ~deps:[ppxlib; ppx_irmin_internal_lib; ppx_irmin]
-    ~ppx_kind:Ppx_rewriter
-    ~ppx_runtime_libraries:[logs; ppx_irmin_internal_lib]
-    ~preprocess:(pps ppxlib_metaquot)
+let ppx_irmin_internal = external_sublib ppx_irmin "ppx_irmin.internal"
 
-let irmin_data =
-  octez_internal_lib
-    "irmin.data"
-    ~path:"irmin/lib_irmin/data"
-    ~deps:[bigstringaf; fmt]
+let irmin = external_lib "irmin" V.True
 
-let irmin =
-  octez_internal_lib
-    "irmin"
-    ~path:"irmin/lib_irmin"
-    ~deps:
-      [
-        irmin_data;
-        astring;
-        bheap;
-        digestif;
-        fmt;
-        jsonm;
-        logs;
-        logs_fmt;
-        lwt;
-        mtime;
-        ocamlgraph;
-        uri;
-        uutf;
-        re_export repr;
-      ]
-    ~preprocess:(pps ~args:["--"; "--lib"; "Type"] ppx_irmin_internal)
+let irmin_mem = external_sublib irmin "irmin.mem"
 
-let irmin_mem =
-  octez_internal_lib
-    "irmin.mem"
-    ~path:"irmin/lib_irmin/mem"
-    ~deps:[irmin; logs; lwt]
-    ~preprocess:(pps ppx_irmin_internal)
-    ~flags:(Flags.standard ~disable_warnings:[68] ())
+let irmin_pack = external_lib "irmin-pack" V.True
 
-let irmin_pack =
-  octez_internal_lib
-    "irmin_pack"
-    ~path:"irmin/lib_irmin_pack"
-    ~deps:[fmt; irmin; irmin_data; logs; lwt; optint]
-    ~preprocess:(pps ppx_irmin_internal)
-    ~flags:(Flags.standard ~disable_warnings:[66] ())
+let irmin_pack_mem = external_sublib irmin_pack "irmin-pack.mem"
 
-let irmin_pack_mem =
-  octez_internal_lib
-    "irmin_pack.mem"
-    ~path:"irmin/lib_irmin_pack/mem"
-    ~deps:[irmin_pack; irmin_mem]
-    ~preprocess:(pps ppx_irmin_internal)
+let irmin_pack_unix = external_sublib irmin_pack "irmin-pack.unix"
 
-let irmin_pack_unix =
-  octez_internal_lib
-    "irmin_pack.unix"
-    ~path:"irmin/lib_irmin_pack/unix"
-    ~deps:
-      [
-        fmt;
-        index;
-        index_unix;
-        irmin;
-        irmin_pack;
-        logs;
-        lwt;
-        lwt_unix;
-        mtime;
-        cmdliner;
-        optint;
-        checkseum;
-        checkseum_ocaml;
-        rusage;
-      ]
-    ~preprocess:(pps ppx_irmin_internal)
-    ~flags:(Flags.standard ~disable_warnings:[66; 68] ())
+let irmin_tezos = external_lib "irmin-tezos" V.True
 
-let irmin_tezos =
-  octez_internal_lib
-    "irmin_tezos"
-    ~path:"irmin/lib_irmin_tezos"
-    ~deps:[fmt; zarith; digestif; irmin; irmin_pack; irmin_pack_unix]
-    ~preprocess:(pps ppx_irmin_internal)
+let irmin_lwt = external_lib "irmin-lwt" V.True
 
 let irmin_test_helpers =
-  octez_internal_lib
-    "irmin_test_helpers"
-    ~path:"irmin/test/helpers"
-    ~deps:
-      [alcotezt; astring; fmt; irmin; jsonm; logs; lwt; mtime; mtime_clock_os]
-    ~preprocess:(pps ppx_irmin_internal)
-    ~flags:(Flags.standard ~disable_warnings:[66; 68] ())
+  external_lib ~main_module:"Irmin_test" "irmin-test" V.True
 
 let octez_clic =
   octez_lib
@@ -3010,6 +2919,7 @@ let octez_context_helpers =
         octez_context_sigs;
         octez_merkle_proof_encoding;
         irmin;
+        irmin_lwt;
         irmin_pack;
       ]
     ~conflicts:[Conflicts.checkseum]
@@ -3039,6 +2949,7 @@ let octez_context_memory =
       [
         octez_base |> open_ ~m:"TzPervasives";
         octez_stdlib |> open_;
+        irmin_lwt;
         irmin_pack;
         irmin_pack_mem;
         brassaia_pack;
@@ -3109,6 +3020,7 @@ let octez_context_disk =
         bigstringaf;
         fmt;
         irmin;
+        irmin_lwt;
         irmin_pack;
         irmin_pack_unix;
         logs_fmt;

@@ -45,7 +45,6 @@
 (package (name octez-igd-next))
 (package (name octez-injector))
 (package (name octez-injector-server))
-(package (name octez-internal-libs))
 (package (name octez-l2-libs))
 (package (name octez-lib-upnp))
 (package (name octez-lib-upnp-args))

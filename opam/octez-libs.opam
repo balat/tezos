@@ -78,7 +78,9 @@ depends: [
   "semaphore-compat" { >= "1.0.1" }
   "checkseum" { != "0.5.0" }
   "ringo" { >= "1.1.0" }
-  "octez-internal-libs" { = version }
+  "irmin"
+  "irmin-pack"
+  "irmin-lwt"
   "conf-rust"
   "integers"
   "ctypes" { >= "0.18.0" }

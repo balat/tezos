@@ -9,9 +9,10 @@
   octez-libs.base
   bigstringaf
   fmt
-  octez-internal-libs.irmin
-  octez-internal-libs.irmin_pack
-  octez-internal-libs.irmin_pack.unix
+  irmin
+  irmin-lwt
+  irmin-pack
+  irmin-pack.unix
   logs.fmt
   octez-libs.stdlib-unix
   octez-libs.stdlib

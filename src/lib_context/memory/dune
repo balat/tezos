@@ -8,8 +8,9 @@
  (libraries
   octez-libs.base
   octez-libs.stdlib
-  octez-internal-libs.irmin_pack
-  octez-internal-libs.irmin_pack.mem
+  irmin-lwt
+  irmin-pack
+  irmin-pack.mem
   octez-libs.brassaia_pack
   octez-libs.brassaia_pack.mem
   octez-libs.context.sigs

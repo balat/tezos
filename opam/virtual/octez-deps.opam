@@ -64,6 +64,11 @@ depends: [
   "index" { >= "1.6.0" & < "1.7.0" }
   "integers"
   "ipaddr" { >= "5.3.0" & < "6.0.0" }
+  "irmin"
+  "irmin-lwt"
+  "irmin-pack"
+  "irmin-test"
+  "irmin-tezos"
   "jingoo"
   "jsonm"
   "lambda-term" { >= "3.3.1" }
@@ -93,6 +98,7 @@ depends: [
   "ppx_expect"
   "ppx_hash"
   "ppx_import"
+  "ppx_irmin"
   "ppx_repr" { >= "0.6.0" }
   "ppx_sexp_conv"
   "ppxlib" { >= "0.34.0" }

@@ -9,13 +9,13 @@
   bls12-381.archive
   octez-libs.base
   octez-libs.base.unix
-  octez-internal-libs.irmin_test_helpers
-  octez-internal-libs.irmin.mem
+  irmin-test
+  irmin.mem
   vector
   octez-libs.stdlib-unix
   octez-libs.test-helpers
   tezt)
- (preprocess (pps octez-internal-libs.ppx_irmin.internal))
+ (preprocess (pps ppx_irmin.internal))
  (library_flags (:standard -linkall))
  (flags
   (:standard)

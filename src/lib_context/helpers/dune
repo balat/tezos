@@ -11,8 +11,9 @@
   octez-libs.tezos-context.encoding
   octez-libs.context.sigs
   octez-libs.tezos-context.merkle_proof_encoding
-  octez-internal-libs.irmin
-  octez-internal-libs.irmin_pack)
+  irmin
+  irmin-lwt
+  irmin-pack)
  (flags
   (:standard)
   -open Tezos_base.TzPervasives

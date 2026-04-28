@@ -7,8 +7,8 @@
  (libraries
   tezt.core
   bls12-381.archive
-  octez-internal-libs.irmin_test_helpers
-  octez-internal-libs.irmin_tezos
+  irmin-test
+  irmin-tezos
   octez-libs.test-helpers
   tezt)
  (library_flags (:standard -linkall))

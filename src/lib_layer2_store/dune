@@ -8,9 +8,9 @@
  (libraries
   index
   octez-libs.base
-  octez-internal-libs.irmin_pack
-  octez-internal-libs.irmin_pack.unix
-  octez-internal-libs.irmin
+  irmin-pack
+  irmin-pack.unix
+  irmin
   aches-lwt
   octez-libs.stdlib-unix
   octez-libs.tezos-context.encoding

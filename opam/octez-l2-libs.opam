@@ -16,7 +16,8 @@ depends: [
   "ctypes" { >= "0.18.0" }
   "ctypes-foreign" { >= "0.18.0" }
   "index" { >= "1.6.0" & < "1.7.0" }
-  "octez-internal-libs" { = version }
+  "irmin-pack"
+  "irmin"
   "aches-lwt" { >= "1.1.0" }
   "cohttp-lwt-unix" { = "5.3.1~octez" }
   "camlzip" { >= "1.13" }
