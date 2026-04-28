@@ -49,12 +49,13 @@ module Make (Encoding : module type of Tezos_context_encoding.Context) = struct
 
   module Store = struct
     module Maker = Irmin_pack_mem.Maker (Conf)
-    include Maker.Make (Schema)
+    module Store4 = Maker.Make (Schema)
+    include Irmin_lwt.Make (Store4)
     module Schema = Tezos_context_encoding.Context.Schema
   end
 
   module Info = Store.Info
-  module P = Store.Backend
+  module P = Store.Store4.Backend
 
   type node_key = Context_hash.t
 
@@ -515,12 +516,10 @@ module Make (Encoding : module type of Tezos_context_encoding.Context) = struct
   let fork_test_chain v ~protocol ~expiration =
     add_test_chain v (Forking {protocol; expiration})
 
-  let init ?patch_context ?(readonly = false) ?index_log_size path =
-    let open Lwt_syntax in
-    ignore index_log_size ;
-    let cfg = Irmin_pack.config ~readonly path in
-    let* repo = Store.Repo.v cfg in
-    Lwt.return {path; repo; patch_context}
+  let init ?patch_context:_ ?readonly:_ ?index_log_size:_ _path =
+    (* STUB for irmin-lwt test: Irmin_pack.config now requires ~sw and
+       ~fs (Eio switch + dir handle). *)
+    Lwt.fail_with "Memory_context.init stubbed for irmin-lwt test"
 
   let close index = Store.Repo.close index.repo
 
