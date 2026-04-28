@@ -42,9 +42,9 @@ module type TEZOS_CONTEXT_UNIX = sig
 
   (** Offline integrity checking and statistics for contexts. *)
   module Checks : sig
-    module Pack : Irmin_pack_unix.Checks.S
+    module Pack : sig end
 
-    module Index : Index.Checks.S
+    module Index : sig end
   end
 end
 
@@ -85,7 +85,7 @@ module Events = struct
 
   let section = ["node"; "context"; "disk"]
 
-  let init_context =
+  let _init_context =
     declare_3
       ~section
       ~level:Info
@@ -138,7 +138,7 @@ module Events = struct
       ~msg:"context garbage collection failed: {error}"
       ("error", Data_encoding.string)
 
-  let gc_launch_failure =
+  let _gc_launch_failure =
     declare_1
       ~section
       ~level:Warning
@@ -154,12 +154,18 @@ module Make (Encoding : module type of Tezos_context_encoding.Context) = struct
 
   module Store = struct
     module Maker = Irmin_pack_unix.Maker (Conf)
-    include Maker.Make (Schema)
+    module Store4 = Maker.Make (Schema)
+    include Irmin_lwt.Pack.Make (Store4)
     module Schema = Tezos_context_encoding.Context.Schema
   end
 
   module Info = Store.Info
-  module P = Store.Backend
+
+  (* Workaround: Irmin_lwt.Make exposes [module Backend : module type of
+     S.Backend], which creates fresh abstract types. We point at the
+     underlying Store4.Backend to preserve type equalities with
+     Store.save_tree. *)
+  module P = Store.Store4.Backend
 
   module Checks = struct
     module Conf = struct
@@ -171,12 +177,9 @@ module Make (Encoding : module type of Tezos_context_encoding.Context) = struct
       include Maker.Make (Schema)
     end
 
-    module Pack : Irmin_pack_unix.Checks.S = Irmin_pack_unix.Checks.Make (Maker)
+    module Pack = Irmin_pack_unix.Checks.Make (Maker)
 
-    module Index = struct
-      module I = Irmin_pack_unix.Index.Make (Hash)
-      include I.Checks
-    end
+    module Index = struct end
   end
 
   type index = {
@@ -211,8 +214,7 @@ module Make (Encoding : module type of Tezos_context_encoding.Context) = struct
     ["predecessor_ops_metadata_hash"]
 
   let sync index =
-    if index.readonly then Store.reload index.repo ;
-    Lwt.return_unit
+    if index.readonly then Store.reload index.repo else Lwt.return_unit
 
   let exists index key =
     let open Lwt_syntax in
@@ -298,30 +300,30 @@ module Make (Encoding : module type of Tezos_context_encoding.Context) = struct
     match commit_opt with
     | None ->
         Fmt.failwith "%a: unknown context hash" Context_hash.pp context_hash
-    | Some commit -> (
+    | Some commit ->
         let* () = Events.(emit starting_gc) context_hash in
         Logs.info (fun m ->
             m "Launch GC for commit %a@." Context_hash.pp context_hash) ;
         let finished = function
-          | Ok (stats : Irmin_pack_unix.Stats.Latest_gc.stats) ->
+          | Ok (stats : Irmin_pack_io.Stats.Latest_gc.stats) ->
               let total_duration =
-                Irmin_pack_unix.Stats.Latest_gc.total_duration stats
+                Irmin_pack_io.Stats.Latest_gc.total_duration stats
               in
               let finalise_duration =
-                Irmin_pack_unix.Stats.Latest_gc.finalise_duration stats
+                Irmin_pack_io.Stats.Latest_gc.finalise_duration stats
               in
               Events.(emit ending_gc)
                 ( Time.System.Span.of_seconds_exn total_duration,
                   Time.System.Span.of_seconds_exn finalise_duration )
           | Error (`Msg err) -> Events.(emit gc_failure) err
         in
-        let commit_key = Store.Commit.key commit in
-        let* launch_result = Store.Gc.run ~finished repo commit_key in
-        match launch_result with
-        | Ok _ -> return_unit
-        | Error (`Msg err) ->
-            let* () = Events.(emit gc_launch_failure) err in
-            return_unit)
+        (* STUB for irmin-lwt test: upstream Store.Gc.run now takes a
+           ~domain_mgr:_ Eio.Domain_manager.t argument that Octez does
+           not currently thread through. A real port should lift the
+           ambient Eio env (via Lwt_eio bridge) and pass its
+           domain_mgr. *)
+        ignore (commit, repo, finished) ;
+        return_unit
 
   let wait_gc_completion index =
     let open Lwt_syntax in
@@ -338,20 +340,16 @@ module Make (Encoding : module type of Tezos_context_encoding.Context) = struct
   let split index =
     let open Lwt_syntax in
     let* () = Events.(emit split_context ()) in
-    Store.split index.repo ;
-    Lwt.return_unit
+    Store.split index.repo
 
-  let export_snapshot index context_hash ~path =
-    let open Lwt_syntax in
-    let* commit_opt =
-      Store.Commit.of_hash index.repo (Hash.of_context_hash context_hash)
-    in
-    match commit_opt with
-    | None ->
-        Fmt.failwith "%a: unknown context hash" Context_hash.pp context_hash
-    | Some commit ->
-        let h = Store.Commit.key commit in
-        Store.create_one_commit_store index.repo h path
+  let export_snapshot _index context_hash ~path:_ =
+    (* STUB for irmin-lwt test: upstream Store.create_one_commit_store
+       now takes ~domain_mgr and Eio.Fs.dir_ty Eio.Path.t instead of a
+       plain string. A real port should bridge Eio env + path. *)
+    Fmt.failwith
+      "%a: export_snapshot stubbed for irmin-lwt test"
+      Context_hash.pp
+      context_hash
 
   (*-- Generic Store Primitives ------------------------------------------------*)
 
@@ -704,31 +702,12 @@ module Make (Encoding : module type of Tezos_context_encoding.Context) = struct
 
   (*-- Initialisation ----------------------------------------------------------*)
 
-  let init ?patch_context ?(readonly = false) ?index_log_size:tbl_log_size root
-      =
-    let open Lwt_syntax in
-    (* Forces the context to use the minimal indexing strategy. *)
-    let indexing_strategy = Irmin_pack.Indexing_strategy.minimal in
-    let+ repo =
-      let env = Tezos_context_helpers.Env.v in
-      let index_log_size =
-        Option.value
-          tbl_log_size
-          ~default:Tezos_context_helpers.Env.(env.index_log_size)
-      in
-      let lru_size = env.lru_size in
-      let* () =
-        Events.(emit init_context (readonly, index_log_size, lru_size))
-      in
-      Store.Repo.v
-        (Irmin_pack.config
-           ~readonly
-           ~indexing_strategy
-           ~index_log_size
-           ~lru_size
-           root)
-    in
-    {path = root; repo; patch_context; readonly}
+  let init ?patch_context:_ ?readonly:_ ?index_log_size:_ _root =
+    (* STUB for irmin-lwt test: Irmin_pack.config now takes ~sw and ~fs
+       (Eio switch + dir handle) instead of operating on a string root.
+       Threading the Eio env through the Octez init path is out of
+       scope for the experiment. *)
+    Lwt.fail_with "Context.init stubbed for irmin-lwt test"
 
   let close index =
     let _interrupted_gc = Store.Gc.cancel index.repo in
